@@ -96,8 +96,8 @@ object ColorPipeline {
     fun forwardMatrix(ch: CameraCharacteristics, cct: Float): FloatArray? {
         val fm1 = ch.get(CameraCharacteristics.SENSOR_FORWARD_MATRIX1)?.let { toFloats(it) } ?: return null
         val fm2 = ch.get(CameraCharacteristics.SENSOR_FORWARD_MATRIX2)?.let { toFloats(it) } ?: return fm1
-        val c1 = illuminantCct(ch.get(CameraCharacteristics.SENSOR_REFERENCE_ILLUMINANT1) ?: 17)
-        val c2 = illuminantCct(ch.get(CameraCharacteristics.SENSOR_REFERENCE_ILLUMINANT2) ?: 21)
+        val c1 = illuminantCct((ch.get(CameraCharacteristics.SENSOR_REFERENCE_ILLUMINANT1)?.toInt()) ?: 17)
+        val c2 = illuminantCct((ch.get(CameraCharacteristics.SENSOR_REFERENCE_ILLUMINANT2)?.toInt()) ?: 21)
         if (c1 == c2) return fm1
         val t = ((1f / cct - 1f / c1) / (1f / c2 - 1f / c1)).coerceIn(0f, 1f)
         return FloatArray(9) { fm1[it] + t * (fm2[it] - fm1[it]) }

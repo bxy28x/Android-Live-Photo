@@ -586,7 +586,7 @@ class CameraEngine(private val activity: ComponentActivity) {
         try {
             val b = CaptureRequestOptions.Builder()
             var any = false
-            fun <T> put(key: CaptureRequest.Key<T>, v: T) {
+            fun <T : Any> put(key: CaptureRequest.Key<T>, v: T) {
                 b.setCaptureRequestOption(key, v)
                 any = true
             }
@@ -802,12 +802,25 @@ class CameraEngine(private val activity: ComponentActivity) {
         }
     }
 
+    /** Derece "d/1,m/1,s/1000" biçimine (EXIF) */
+    private fun gpsRational(v: Double): String {
+        val a = abs(v)
+        val d = a.toInt()
+        val mFull = (a - d) * 60.0
+        val m = mFull.toInt()
+        val sec = ((mFull - m) * 60.0 * 1000.0).toInt()
+        return "$d/1,$m/1,$sec/1000"
+    }
+
     private fun writeGps(uri: Uri, cfg: MotionConfig) {
         val loc = lastLocation(cfg) ?: return
         try {
             context.contentResolver.openFileDescriptor(uri, "rw")?.use { pfd ->
                 val ex = ExifInterface(pfd.fileDescriptor)
-                ex.setLatLong(loc.latitude, loc.longitude)
+                ex.setAttribute(ExifInterface.TAG_GPS_LATITUDE, gpsRational(loc.latitude))
+                ex.setAttribute(ExifInterface.TAG_GPS_LATITUDE_REF, if (loc.latitude >= 0) "N" else "S")
+                ex.setAttribute(ExifInterface.TAG_GPS_LONGITUDE, gpsRational(loc.longitude))
+                ex.setAttribute(ExifInterface.TAG_GPS_LONGITUDE_REF, if (loc.longitude >= 0) "E" else "W")
                 ex.saveAttributes()
             }
         } catch (e: Exception) { }
