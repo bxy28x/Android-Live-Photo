@@ -38,7 +38,12 @@ data class MotionConfig(
     val liveCodec: String = "avc",         // hareketli foto videosu: avc | hevc
     val multiFrame: Boolean = false,       // çoklu kare HDR+ (hafif), fotoğraf modunda
     val multiFrameCount: Int = 6,          // kaç kare birleştirilsin (3-10)
-    val raw: Boolean = false               // RAW (DNG) + JPEG
+    val raw: Boolean = false,              // RAW (DNG) + JPEG
+    val ois: Boolean = false,              // OIS başlangıçta açık
+    val lmcMatrix: String = "",            // 9 sayı: 3x3 renk matrisi (LMC rr..bb)
+    val lookRgb: String = "",              // 3 sayı: R,G,B kanal çarpanı (LMC red/green/blue_key)
+    val lookSat: String = "",              // 3 sayı: R,G,B doygunluk (LMC satCCT)
+    val lookHue: Float = 0f                // renk tonu kaydırma (derece)
 ) {
     fun toXml(): String {
         fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;")
@@ -77,6 +82,11 @@ data class MotionConfig(
         p("multiFrame", onOff(multiFrame))
         p("multiFrameCount", multiFrameCount.toString())
         p("raw", onOff(raw))
+        p("ois", onOff(ois))
+        if (lmcMatrix.isNotEmpty()) p("lmcMatrix", lmcMatrix)
+        if (lookRgb.isNotEmpty()) p("lookRgb", lookRgb)
+        if (lookSat.isNotEmpty()) p("lookSat", lookSat)
+        if (lookHue != 0f) p("lookHue", lookHue.toString())
         sb.append("</config>\n")
         return sb.toString()
     }
@@ -167,6 +177,35 @@ data class MotionConfig(
             take("pref_video_fps_4k_key", "recordFps") { v -> v.filter { c -> c.isDigit() }.ifEmpty { null } }
             take("pref_max_zoom_key", "maxZoom")
             take("pref_camera_raw_output_key", "raw") { onOff(it) }
+            take("pref_audio_zoom_key", "audioZoom") { onOff(it) }
+            take("pref_ois_key", "ois") { onOff(it) }
+            take("pref_frames_hdr_key", "multiFrameCount")
+            take("pref_video_hevc_setting_key", "liveCodec") { if (it == "1") "hevc" else "avc" }
+            // LMC özel renk matrisi: rr rg rb / gr gg gb / br bg bb
+            val matrixNames = listOf("rr", "rg", "rb", "gr", "gg", "gb", "br", "bg", "bb")
+            val nums = matrixNames.mapNotNull { raw["${it}_0_key"]?.toFloatOrNull() }
+            if (nums.size == 9) {
+                map["lmcMatrix"] = nums.joinToString(",")
+                used.add("rr..bb -> lmcMatrix = ${nums.joinToString(",")}")
+            }
+            // LMC renk ayarları: kanal çarpanları, doygunluk, ton kaydırma
+            val rgbN = listOf("red_key_main", "green_key_main", "blue_key_main").map { raw[it]?.toFloatOrNull() ?: 1f }
+            if (rgbN.any { abs(it - 1f) > 0.001f }) {
+                map["lookRgb"] = rgbN.joinToString(",")
+                used.add("red/green/blue_key -> lookRgb = ${rgbN.joinToString(",")}")
+            }
+            val satGlobal = raw["pref_satCCT_key"]?.toFloatOrNull() ?: 1f
+            val satN = listOf("pref_satCCT_R_key", "pref_satCCT_G_key", "pref_satCCT_B_key")
+                .map { (raw[it]?.toFloatOrNull() ?: 1f) * satGlobal }
+            if (satN.any { abs(it - 1f) > 0.001f }) {
+                map["lookSat"] = satN.joinToString(",")
+                used.add("satCCT -> lookSat = ${satN.joinToString(",")}")
+            }
+            val hueN = raw["pref_global_hue_key"]?.toFloatOrNull() ?: 0f
+            if (abs(hueN) > 0.001f) {
+                map["lookHue"] = hueN.toString()
+                used.add("pref_global_hue_key -> lookHue = $hueN")
+            }
 
             return Pair(from(map, "LMC"), used)
         }
@@ -183,6 +222,10 @@ data class MotionConfig(
             fun bool(k: String, def: Boolean) =
                 map[k]?.lowercase()?.let { it == "on" || it == "true" || it == "1" || it == "yes" } ?: def
 
+            fun triple(v: String?): String {
+                val p = v?.split(",")?.mapNotNull { it.trim().toFloatOrNull() } ?: return ""
+                return if (p.size == 3) p.joinToString(",") else ""
+            }
             val fps = int("recordFps", d.recordFps, 24, 60)
             val snappedFps = listOf(24, 30, 60).minByOrNull { abs(it - fps) } ?: 30
 
@@ -216,7 +259,15 @@ data class MotionConfig(
                 liveCodec = choice("liveCodec", d.liveCodec, listOf("avc", "hevc")),
                 multiFrame = bool("multiFrame", d.multiFrame),
                 multiFrameCount = int("multiFrameCount", d.multiFrameCount, 3, 10),
-                raw = bool("raw", d.raw)
+                raw = bool("raw", d.raw),
+                ois = bool("ois", d.ois),
+                lmcMatrix = map["lmcMatrix"]?.let { m ->
+                    val parts = m.split(",").mapNotNull { it.trim().toFloatOrNull() }
+                    if (parts.size == 9) parts.joinToString(",") else ""
+                } ?: "",
+                lookRgb = triple(map["lookRgb"]),
+                lookSat = triple(map["lookSat"]),
+                lookHue = (map["lookHue"]?.toFloatOrNull() ?: 0f).coerceIn(-180f, 180f)
             )
         }
     }

@@ -9,14 +9,27 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /** Renk modu: doygunluk (CCM), kontrast eğrisi, gama ve sıcaklık. Üreticilerin resmi profili değil, benzeri. */
-data class Look(val id: String, val label: String, val sat: Float, val contrast: Float, val gamma: Float, val warm: Float)
+data class Look(
+    val id: String, val label: String,
+    val sat: Float, val contrast: Float, val gamma: Float, val warm: Float,
+    val rgb: FloatArray = floatArrayOf(1f, 1f, 1f),   // R,G,B kanal çarpanı (renk kayması)
+    val satRgb: FloatArray? = null,                    // kanal başına doygunluk
+    val hue: Float = 0f                                // ton kaydırma (derece)
+)
 
 object Looks {
     val all = listOf(
         Look("off", "Orijinal", 1f, 0f, 1f, 1f),
         Look("natural", "Doğal", 1.05f, 0.25f, 0.95f, 1f),
         Look("vivid", "Canlı", 1.3f, 0.5f, 0.92f, 1f),
-        Look("leica", "Leica tarzı", 0.88f, 0.8f, 0.9f, 1.03f)
+        Look("leica", "Leica tarzı", 0.88f, 0.8f, 0.9f, 1.03f),
+        // Aşağıdakilerde renk kayması, doygunluk ve ton LMC dosyalarından; kontrast eğrisi bana ait
+        Look("bluesky", "Blue Sky", 1f, 0.3f, 0.95f, 1f, rgb = floatArrayOf(0.84f, 0.86f, 1.05f)),
+        Look("cloudy", "Cloudy Sky", 1.05f, 0.3f, 0.95f, 1f, rgb = floatArrayOf(0.8f, 0.9f, 0.9f)),
+        Look("colortone", "Color Tone X", 1.1f, 0.3f, 0.95f, 1f, rgb = floatArrayOf(0.9f, 1f, 1f)),
+        Look("iphone17", "iPhone 17", 1f, 0.35f, 0.93f, 1f,
+            satRgb = floatArrayOf(1.26f, 1.35f, 1.17f), hue = 1.2f),
+        Look("lmc", "LMC matrisi (deneysel)", 1f, 0.35f, 0.95f, 1f)
     )
     fun byId(id: String): Look = all.firstOrNull { it.id == id } ?: all[0]
 }
@@ -49,6 +62,62 @@ object ColorPipeline {
         val r = i / 3
         val c = i % 3
         a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c]
+    }
+
+    /** Kanal başına doygunluk matrisi (satır toplamları 1) */
+    fun satRgbMatrix(sr: Float, sg: Float, sb: Float): FloatArray {
+        val l = floatArrayOf(0.2126f, 0.7152f, 0.0722f)
+        val s = floatArrayOf(sr, sg, sb)
+        return FloatArray(9) { i ->
+            val r = i / 3
+            val c = i % 3
+            (1f - s[r]) * l[c] + (if (r == c) s[r] else 0f)
+        }
+    }
+
+    /** Parlaklığı koruyan ton döndürme (derece) */
+    fun hueMatrix(deg: Float): FloatArray {
+        val a = Math.toRadians(deg.toDouble())
+        val c = Math.cos(a).toFloat()
+        val s = Math.sin(a).toFloat()
+        return floatArrayOf(
+            0.213f + c * 0.787f - s * 0.213f, 0.715f - c * 0.715f - s * 0.715f, 0.072f - c * 0.072f + s * 0.928f,
+            0.213f - c * 0.213f + s * 0.143f, 0.715f + c * 0.285f + s * 0.140f, 0.072f - c * 0.072f - s * 0.283f,
+            0.213f - c * 0.213f - s * 0.787f, 0.715f - c * 0.715f + s * 0.715f, 0.072f + c * 0.928f + s * 0.072f
+        )
+    }
+
+    /** Bir modun renk matrisi: ton × doygunluk */
+    fun lookMatrix(look: Look): FloatArray {
+        val sr = look.satRgb ?: floatArrayOf(look.sat, look.sat, look.sat)
+        val sat = satRgbMatrix(sr[0], sr[1], sr[2])
+        return if (look.hue != 0f) mul(hueMatrix(look.hue), sat) else sat
+    }
+
+    /** Beyaz dengesi kazançlarına kanal çarpanı uygular (yeşil sabit, parlaklık değişmez) */
+    fun scaleGains(g: RggbChannelVector, rgb: FloatArray): RggbChannelVector {
+        val gm = if (rgb[1] > 0f) rgb[1] else 1f
+        return RggbChannelVector(g.red * rgb[0] / gm, g.greenEven, g.greenOdd, g.blue * rgb[2] / gm)
+    }
+
+    private fun triple(s: String): FloatArray? {
+        val p = s.split(",").mapNotNull { it.trim().toFloatOrNull() }
+        return if (p.size == 3) p.toFloatArray() else null
+    }
+
+    /** İçe aktarılan LMC config'inden renk profili (varsa) */
+    fun profileFromConfig(cfg: MotionConfig): Look? {
+        val rgb = triple(cfg.lookRgb)
+        val sat = triple(cfg.lookSat)
+        if (rgb == null && sat == null && cfg.lookHue == 0f) return null
+        return Look("profile", "LMC profili", 1f, 0.3f, 0.95f, 1f,
+            rgb = rgb ?: floatArrayOf(1f, 1f, 1f), satRgb = sat, hue = cfg.lookHue)
+    }
+
+    /** "a,b,c,d,e,f,g,h,i" biçimindeki 9 sayıyı 3x3 matrise çevirir */
+    fun parseMatrix(s: String): FloatArray? {
+        val p = s.split(",").mapNotNull { it.trim().toFloatOrNull() }
+        return if (p.size == 9) p.toFloatArray() else null
     }
 
     /** Doygunluk matrisi (doğrusal sRGB). Satır toplamları 1, yani gri değişmez. */

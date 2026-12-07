@@ -93,6 +93,8 @@ class CameraEngine(private val activity: ComponentActivity) {
     val maxZoom = mutableFloatStateOf(1f)
     val hdrAvailable = mutableStateOf(false)
     val rawAvailable = mutableStateOf(false)
+    val lmcAvailable = mutableStateOf(false)
+    val profileAvailable = mutableStateOf(false)
     val evSupported = mutableStateOf(false)
     val evLower = mutableIntStateOf(0)
     val evUpper = mutableIntStateOf(0)
@@ -147,6 +149,8 @@ class CameraEngine(private val activity: ComponentActivity) {
     private var front = false
     private var bindGen = 0
     private var zoomCap = 10f
+    private var lmcMatrix: FloatArray? = null
+    private var profileLook: Look? = null
     private var rawActive = false
     private var toneCurveOk = false
     private var toneMaxPoints = 0
@@ -248,6 +252,10 @@ class CameraEngine(private val activity: ComponentActivity) {
         this.mode = mode
         this.front = front
         zoomCap = cfg.maxZoom.toFloat()
+        lmcMatrix = ColorPipeline.parseMatrix(cfg.lmcMatrix)
+        lmcAvailable.value = lmcMatrix != null
+        profileLook = ColorPipeline.profileFromConfig(cfg)
+        profileAvailable.value = profileLook != null
         recording?.stop()
         recording = null
         isRecording.value = false
@@ -312,6 +320,7 @@ class CameraEngine(private val activity: ComponentActivity) {
         evUpper.intValue = es.exposureCompensationRange.upper
         evIndex.intValue = 0
         loadProInfo(bound)
+        if (cfg.ois && oisAvailable.value) setOis(true)
         applyFlash()
         ready.value = true
     }
@@ -597,26 +606,29 @@ class CameraEngine(private val activity: ComponentActivity) {
             }
 
             // Renk hattı: LMC ışık kaynağı kazançları ve renk modları (CCM + ton eğrisi)
-            val look = Looks.byId(lookId.value)
+            val look = if (lookId.value == "profile") (profileLook ?: Looks.all[0]) else Looks.byId(lookId.value)
             val preset = wbPresets.firstOrNull { it.id == wbPresetId.value }
             var override = false
             if (postProcAvailable.value && (preset != null || look.id != "off")) {
                 var gains: RggbChannelVector? = null
                 var baseM: FloatArray? = null
                 if (preset != null) {
-                    gains = ColorPipeline.gains(preset.rg, preset.bg, look.warm)
+                    gains = ColorPipeline.scaleGains(ColorPipeline.gains(preset.rg, preset.bg, look.warm), look.rgb)
                     baseM = chars?.let { ColorPipeline.srgbMatrix(it, preset.cct) }
                         ?: lastTransform?.let { ColorPipeline.toFloats(it) }
                 } else {
                     val g = lastGains
                     val t = lastTransform
                     if (g != null && t != null) {
-                        gains = RggbChannelVector(g.red * look.warm, g.greenEven, g.greenOdd, g.blue / look.warm)
+                        gains = ColorPipeline.scaleGains(
+                            RggbChannelVector(g.red * look.warm, g.greenEven, g.greenOdd, g.blue / look.warm), look.rgb)
                         baseM = ColorPipeline.toFloats(t)
                     }
                 }
                 if (gains != null && baseM != null) {
-                    val ccm = ColorPipeline.mul(ColorPipeline.satMatrix(look.sat), baseM)
+                    val lookM = if (look.id == "lmc") (lmcMatrix ?: ColorPipeline.satMatrix(1f))
+                                else ColorPipeline.lookMatrix(look)
+                    val ccm = ColorPipeline.mul(lookM, baseM)
                     put(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF)
                     put(CaptureRequest.COLOR_CORRECTION_MODE, CaptureRequest.COLOR_CORRECTION_MODE_TRANSFORM_MATRIX)
                     put(CaptureRequest.COLOR_CORRECTION_GAINS, gains)

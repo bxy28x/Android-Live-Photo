@@ -545,8 +545,11 @@ private fun ProPanel(
                 Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Looks.all.forEach { l ->
+                Looks.all.filter { it.id != "lmc" || engine.lmcAvailable.value }.forEach { l ->
                     PillChip(l.label, engine.lookId.value == l.id) { engine.setLook(l.id) }
+                }
+                if (engine.profileAvailable.value) {
+                    PillChip("LMC profili", engine.lookId.value == "profile") { engine.setLook("profile") }
                 }
             }
         } else {

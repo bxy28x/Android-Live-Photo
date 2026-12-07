@@ -158,6 +158,7 @@ fun SettingsScreen(
 
         SettingsCard("Genel") {
             SwitchRow("Deklanşör sesi", cfg.shutterSound) { onChange(cfg.copy(shutterSound = it)) }
+            SwitchRow("OIS açık başla (destekleyen telefonlarda)", cfg.ois) { onChange(cfg.copy(ois = it)) }
             ChoiceRow(
                 "Başlangıç kamerası",
                 listOf("back" to "Arka", "front" to "Ön"),
@@ -171,6 +172,18 @@ fun SettingsScreen(
                     "LMC dosyasından uygulamanın desteklediği ayarlar alınır, gerisi yok sayılır.",
                 color = TextLo, fontSize = 13.sp
             )
+            if (cfg.lookRgb.isNotEmpty() || cfg.lookSat.isNotEmpty() || cfg.lookHue != 0f) {
+                Text(
+                    "LMC renk profili yüklü. Kamerada Pro paneli > Renk modu > LMC profili.",
+                    color = Accent, fontSize = 13.sp
+                )
+            }
+            if (cfg.lmcMatrix.isNotEmpty()) {
+                Text(
+                    "LMC renk matrisi yüklü. Kamerada Pro paneli > Renk modu > LMC matrisi.",
+                    color = Accent, fontSize = 13.sp
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = { importer.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f)) {
                     Text("XML yükle")

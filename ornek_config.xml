@@ -50,6 +50,15 @@
 
     <!-- Cekim sesi, galeri klasoru (Pictures/..., Movies/...), dosya adi on eki -->
     <param key="shutterSound" value="on"/>
+    <!-- OIS baslangicta acik: on | off -->
+    <param key="ois" value="off"/>
+    <!-- Renk profili (hepsi istege bagli): kanal carpani R,G,B / doygunluk R,G,B / ton kaydirma (derece).
+         Ornek (Blue Sky): lookRgb 0.84,0.86,1.05 -->
+    <!-- <param key="lookRgb" value="0.84,0.86,1.05"/> -->
+    <!-- <param key="lookSat" value="1.26,1.35,1.17"/> -->
+    <!-- <param key="lookHue" value="1.2"/> -->
+    <!-- LMC renk matrisi (3x3, satir satir: rr,rg,rb, gr,gg,gb, br,bg,bb). Bos birakirsan kullanilmaz -->
+    <!-- <param key="lmcMatrix" value="1.68,-0.94,0.258,-0.148,1.063,0.086,0.119,-0.914,1.83"/> -->
     <param key="saveFolder" value="MotionCam"/>
     <param key="filePrefix" value="MC_"/>
 </config>
