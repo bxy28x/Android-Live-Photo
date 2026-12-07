@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Ornek config. Ayarlar > "XML yukle" ile sec. Yazmadigin satir varsayilan kalir.
+  Ayarlar ekranindan "Disa aktar" ile mevcut ayarini da kaydedebilirsin.
+  LMC (Google Camera) config dosyasini da ayni yerden secebilirsin.
+-->
+<config name="Ornek">
+    <!-- Hareketli foto: deklansorden once / sonra kayit suresi (ms), 0-3000 -->
+    <param key="preRollMs" value="1500"/>
+    <param key="postRollMs" value="1500"/>
+
+    <!-- Baslangic flasi: on | auto | off ve kamera: back | front -->
+    <param key="flash" value="off"/>
+    <param key="camera" value="back"/>
+
+    <!-- Hareketli foto videosu: bitrate (bit/sn), kare hizi, cozunurluk (4:3 onerilir) -->
+    <param key="videoBitrate" value="8000000"/>
+    <param key="videoFps" value="30"/>
+    <param key="analysisWidth" value="1280"/>
+    <param key="analysisHeight" value="960"/>
+    <!-- Hareketli foto video codec: avc | hevc (telefon destekliyorsa) -->
+    <param key="liveCodec" value="avc"/>
+
+    <!-- Foto: jpegQuality 50-100, captureMode: quality | latency -->
+    <param key="jpegQuality" value="95"/>
+    <param key="captureMode" value="quality"/>
+    <param key="hdr" value="off"/>
+    <param key="selfieMirror" value="off"/>
+    <param key="geotag" value="off"/>
+    <!-- Coklu kare HDR+ (hafif): on | off, kare sayisi 3-10. RAW (DNG)+JPEG: on | off (ikisi birlikte acilmaz) -->
+    <param key="multiFrame" value="off"/>
+    <param key="multiFrameCount" value="6"/>
+    <param key="raw" value="off"/>
+
+    <!-- Video: videoQuality: hd | fhd | uhd, recordFps: 24 | 30 | 60,
+         recordBitrateMbps: 0 (otomatik) - 100, audio: on | off -->
+    <param key="videoQuality" value="fhd"/>
+    <param key="recordFps" value="30"/>
+    <param key="recordBitrateMbps" value="0"/>
+    <param key="audio" value="on"/>
+    <!-- Ses zoom (deneysel): on | off -->
+    <param key="audioZoom" value="off"/>
+
+    <!-- Kontroller: grid: off | 3x3 | 4x4 | golden, doubleTap: zoom | none,
+         volumeKey: shutter | zoom | none, maxZoom: 2-30 -->
+    <param key="grid" value="off"/>
+    <param key="doubleTap" value="zoom"/>
+    <param key="volumeKey" value="shutter"/>
+    <param key="maxZoom" value="10"/>
+
+    <!-- Cekim sesi, galeri klasoru (Pictures/..., Movies/...), dosya adi on eki -->
+    <param key="shutterSound" value="on"/>
+    <param key="saveFolder" value="MotionCam"/>
+    <param key="filePrefix" value="MC_"/>
+</config>
